@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backrooms-ify Any Website</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: monospace;
+      background: #1a180d;
+      color: #e6dc9c;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      gap: 10px;
+      padding: 12px 16px;
+      background: #292512;
+      border-bottom: 2px solid #595026;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    input {
+      flex: 1;
+      min-width: 240px;
+      padding: 10px 12px;
+      background: #121008;
+      border: 1px solid #786c32;
+      color: #f5ecc4;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 18px;
+      background: #b5a654;
+      color: #141207;
+      border: none;
+      font-weight: bold;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    button:hover { background: #cfc06b; }
+    #status { font-size: 13px; color: #b8ad74; }
+    iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #c8be7c;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>LEVEL 0 //</strong>
+    <input id="urlInput" type="url" value="https://en.wikipedia.org/wiki/The_Backrooms" placeholder="https://example.com" />
+    <button id="goBtn">NO-CLIP</button>
+    <span id="status">Enter a URL to distort</span>
+  </header>
+
+  <iframe id="viewer" sandbox="allow-scripts allow-same-origin"></iframe>
+
+  <script>
+    const BACKROOMS_PAYLOAD = `
+      <style>
+        html {
+          filter: sepia(0.65) hue-rotate(8deg) contrast(1.15) brightness(0.88) !important;
+          background-color: #c8be7c !important;
+        }
+        body {
+          overflow-x: hidden !important;
+          animation: br-flicker 7s infinite !important;
+        }
+        body::after {
+          content: "";
+          position: fixed;
+          inset: 0;
+          pointer-events: none;
+          z-index: 2147483647;
+          background:
+            radial-gradient(circle, transparent 45%, rgba(25, 22, 8, 0.72) 100%),
+            repeating-linear-gradient(0deg, rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 1px, transparent 1px, transparent 3px);
+        }
+        .br-noclip {
+          transition: transform 0.15s steps(2), opacity 0.2s !important;
+          box-shadow: 6px 10px 0px rgba(40, 35, 10, 0.35) !important;
+        }
+        @keyframes br-flicker {
+          0%, 19%, 21%, 63%, 65%, 100% { opacity: 1; }
+          20%, 64% { opacity: 0.82; }
+        }
+      </style>
+      <script>
+        window.addEventListener('DOMContentLoaded', () => {
+          const targets = Array.from(
+            document.querySelectorAll('p, h1, h2, h3, img, a, button, li, blockquote, article')
+          ).filter(el => el.offsetWidth > 20 && el.offsetHeight > 10);
+
+          function distort(el, intensity = 1) {
+            const x = (Math.random() - 0.5) * 40 * intensity;
+            const y = (Math.random() - 0.5) * 35 * intensity;
+            const rot = (Math.random() - 0.5) * 8 * intensity;
+            const skew = (Math.random() - 0.5) * 6 * intensity;
+            el.classList.add('br-noclip');
+            el.style.position = 'relative';
+            el.style.zIndex = Math.floor(Math.random() * 50) - 10;
+            el.style.transform = \`translate3d(\${x}px, \${y}px, 0) rotate(\${rot}deg) skewX(\${skew}deg)\`;
+            if (Math.random() < 0.15) {
+              el.style.clipPath = \`inset(0 0 \${Math.floor(Math.random() * 45)}% 0)\`;
+              el.style.opacity = (0.4 + Math.random() * 0.5).toFixed(2);
+            }
+          }
+
+          targets.forEach(el => { if (Math.random() < 0.7) distort(el, 1); });
+          setInterval(() => {
+            for (let i = 0; i < 6; i++) {
+              const el = targets[Math.floor(Math.random() * targets.length)];
+              if (el) distort(el, 1.8);
+            }
+          }, 1400);
+        });
+      <\/script>
+    `;
+
+    const urlInput = document.getElementById('urlInput');
+    const goBtn = document.getElementById('goBtn');
+    const status = document.getElementById('status');
+    const viewer = document.getElementById('viewer');
+
+    async function loadBackroomsSite() {
+      let rawUrl = urlInput.value.trim();
+      if (!rawUrl) return;
+      if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
+
+      status.textContent = 'Fetching reality...';
+      try {
+        const parsed = new URL(rawUrl);
+        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(parsed.href)}`;
+        const res = await fetch(proxyUrl);
+        const data = await res.json();
+
+        if (!data.contents) throw new Error('Empty response');
+
+        // Keep relative images/CSS working by injecting a <base> tag
+        const baseTag = `<base href="${parsed.origin}/">`;
+        let html = data.contents;
+
+        if (/<head[^>]*>/i.test(html)) {
+          html = html.replace(/<head[^>]*>/i, match => `${match}\n${baseTag}`);
+        } else {
+          html = baseTag + html;
+        }
+
+        html += BACKROOMS_PAYLOAD;
+        viewer.srcdoc = html;
+        status.textContent = `Glitching: ${parsed.hostname}`;
+      } catch (err) {
+        status.textContent = 'Failed to load site (may be blocked or offline).';
+      }
+    }
+
+    goBtn.addEventListener('click', loadBackroomsSite);
+    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBackroomsSite(); });
+  </script>
+</body>
+</html>

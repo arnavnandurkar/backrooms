@@ -55,9 +55,9 @@
 <body>
   <header>
     <strong>LEVEL 0 //</strong>
-    <input id="urlInput" type="url" value="https://en.wikipedia.org/wiki/The_Backrooms" placeholder="https://example.com" />
+    <input id="urlInput" type="url" value="https://en.wikipedia.org/wiki/The_Backrooms" placeholder="https://en.wikipedia.org/wiki/The_Backrooms" />
     <button id="goBtn">NO-CLIP</button>
-    <span id="status">Enter a URL to distort</span>
+    <span id="status">Ready</span>
   </header>
 
   <iframe id="viewer" sandbox="allow-scripts allow-same-origin"></iframe>
@@ -72,6 +72,7 @@
         body {
           overflow-x: hidden !important;
           animation: br-flicker 7s infinite !important;
+          padding: 16px !important;
         }
         body::after {
           content: "";
@@ -93,9 +94,9 @@
         }
       </style>
       <script>
-        window.addEventListener('DOMContentLoaded', () => {
+        function startBackrooms() {
           const targets = Array.from(
-            document.querySelectorAll('p, h1, h2, h3, img, a, button, li, blockquote, article')
+            document.querySelectorAll('p, h1, h2, h3, img, a, button, li, blockquote, table, figure')
           ).filter(el => el.offsetWidth > 20 && el.offsetHeight > 10);
 
           function distort(el, intensity = 1) {
@@ -120,7 +121,13 @@
               if (el) distort(el, 1.8);
             }
           }, 1400);
-        });
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', startBackrooms);
+        } else {
+          startBackrooms();
+        }
       <\/script>
     `;
 
@@ -128,6 +135,42 @@
     const goBtn = document.getElementById('goBtn');
     const status = document.getElementById('status');
     const viewer = document.getElementById('viewer');
+
+    async function fetchHtml(parsed) {
+      const wikiMatch = parsed.hostname.match(/^([a-z-]+)\.wikipedia\.org$/i);
+      if (wikiMatch && parsed.pathname.startsWith('/wiki/')) {
+        const title = parsed.pathname.replace(/^\/wiki\//, '');
+        const restUrl = `https://${wikiMatch[1]}.wikipedia.org/api/rest_v1/page/html/${title}`;
+        const res = await fetch(restUrl);
+        if (!res.ok) throw new Error(`Wikipedia returned HTTP ${res.status}`);
+        return await res.text();
+      }
+
+      const proxies = [
+        async () => {
+          const r = await fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(parsed.href)}`);
+          if (!r.ok) throw new Error(`Proxy HTTP ${r.status}`);
+          return await r.text();
+        },
+        async () => {
+          const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(parsed.href)}`);
+          if (!r.ok) throw new Error(`Proxy HTTP ${r.status}`);
+          const data = await r.json();
+          if (!data.contents) throw new Error('Empty proxy response');
+          return data.contents;
+        }
+      ];
+
+      let lastErr;
+      for (const tryProxy of proxies) {
+        try {
+          return await tryProxy();
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr;
+    }
 
     async function loadBackroomsSite() {
       let rawUrl = urlInput.value.trim();
@@ -137,32 +180,34 @@
       status.textContent = 'Fetching reality...';
       try {
         const parsed = new URL(rawUrl);
-        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(parsed.href)}`;
-        const res = await fetch(proxyUrl);
-        const data = await res.json();
+        let html = await fetchHtml(parsed);
 
-        if (!data.contents) throw new Error('Empty response');
+        // Remove meta CSP tags that could block injected styles/scripts
+        html = html.replace(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]*>/gi, '');
 
-        // Keep relative images/CSS working by injecting a <base> tag
         const baseTag = `<base href="${parsed.origin}/">`;
-        let html = data.contents;
-
         if (/<head[^>]*>/i.test(html)) {
           html = html.replace(/<head[^>]*>/i, match => `${match}\n${baseTag}`);
         } else {
           html = baseTag + html;
         }
 
-        html += BACKROOMS_PAYLOAD;
+        if (/<\/body>/i.test(html)) {
+          html = html.replace(/<\/body>/i, `${BACKROOMS_PAYLOAD}\n</body>`);
+        } else {
+          html += BACKROOMS_PAYLOAD;
+        }
+
         viewer.srcdoc = html;
         status.textContent = `Glitching: ${parsed.hostname}`;
       } catch (err) {
-        status.textContent = 'Failed to load site (may be blocked or offline).';
+        status.textContent = `Error: ${err.message}`;
       }
     }
 
     goBtn.addEventListener('click', loadBackroomsSite);
     urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBackroomsSite(); });
+    loadBackroomsSite();
   </script>
 </body>
 </html>

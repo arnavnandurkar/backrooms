@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Backrooms-ify Any Website</title>
+  <title>Backrooms Wikipedia // Level 0</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -25,13 +25,16 @@
     }
     input {
       flex: 1;
-      min-width: 240px;
+      min-width: 260px;
       padding: 10px 12px;
       background: #121008;
       border: 1px solid #786c32;
       color: #f5ecc4;
       font-family: inherit;
       font-size: 14px;
+    }
+    input:invalid {
+      border-color: #b84a39;
     }
     button {
       padding: 10px 18px;
@@ -44,6 +47,7 @@
     }
     button:hover { background: #cfc06b; }
     #status { font-size: 13px; color: #b8ad74; }
+    #status.error { color: #e07a68; }
     iframe {
       flex: 1;
       width: 100%;
@@ -54,10 +58,18 @@
 </head>
 <body>
   <header>
-    <strong>LEVEL 0 //</strong>
-    <input id="urlInput" type="url" value="https://en.wikipedia.org/wiki/The_Backrooms" placeholder="https://en.wikipedia.org/wiki/The_Backrooms" />
+    <strong>WIKI // LEVEL 0</strong>
+    <input
+      id="urlInput"
+      type="url"
+      value="https://en.wikipedia.org/wiki/The_Backrooms"
+      placeholder="https://en.wikipedia.org/wiki/Article_Name"
+      pattern="https?://[a-zA-Z-]+\.wikipedia\.org/wiki/.+"
+      title="Only Wikipedia article URLs (https://en.wikipedia.org/wiki/...) are allowed"
+      required
+    />
     <button id="goBtn">NO-CLIP</button>
-    <span id="status">Ready</span>
+    <span id="status">Wikipedia URLs only</span>
   </header>
 
   <iframe id="viewer" sandbox="allow-scripts allow-same-origin"></iframe>
@@ -121,6 +133,19 @@
               if (el) distort(el, 1.8);
             }
           }, 1400);
+
+          // Keep navigation strictly locked to Wikipedia articles
+          document.addEventListener('click', (e) => {
+            const link = e.target.closest('a');
+            if (!link || !link.href) return;
+            e.preventDefault();
+            try {
+              const target = new URL(link.href);
+              if (/^[a-z-]+\\.wikipedia\\.org$/i.test(target.hostname) && target.pathname.startsWith('/wiki/')) {
+                window.parent.postMessage({ type: 'WIKI_NAVIGATE', url: target.origin + target.pathname }, '*');
+              }
+            } catch {}
+          });
         }
 
         if (document.readyState === 'loading') {
@@ -136,56 +161,66 @@
     const status = document.getElementById('status');
     const viewer = document.getElementById('viewer');
 
-    async function fetchHtml(parsed) {
-      const wikiMatch = parsed.hostname.match(/^([a-z-]+)\.wikipedia\.org$/i);
-      if (wikiMatch && parsed.pathname.startsWith('/wiki/')) {
-        const title = parsed.pathname.replace(/^\/wiki\//, '');
-        const restUrl = `https://${wikiMatch[1]}.wikipedia.org/api/rest_v1/page/html/${title}`;
-        const res = await fetch(restUrl);
-        if (!res.ok) throw new Error(`Wikipedia returned HTTP ${res.status}`);
-        return await res.text();
-      }
-
-      const proxies = [
-        async () => {
-          const r = await fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(parsed.href)}`);
-          if (!r.ok) throw new Error(`Proxy HTTP ${r.status}`);
-          return await r.text();
-        },
-        async () => {
-          const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(parsed.href)}`);
-          if (!r.ok) throw new Error(`Proxy HTTP ${r.status}`);
-          const data = await r.json();
-          if (!data.contents) throw new Error('Empty proxy response');
-          return data.contents;
-        }
-      ];
-
-      let lastErr;
-      for (const tryProxy of proxies) {
-        try {
-          return await tryProxy();
-        } catch (e) {
-          lastErr = e;
-        }
-      }
-      throw lastErr;
+    function setStatus(text, isError = false) {
+      status.textContent = text;
+      status.classList.toggle('error', isError);
     }
 
-    async function loadBackroomsSite() {
-      let rawUrl = urlInput.value.trim();
-      if (!rawUrl) return;
-      if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
+    function parseWikipediaUrl(rawInput) {
+      let trimmed = rawInput.trim();
+      if (!trimmed) throw new Error('Enter a Wikipedia article URL.');
 
-      status.textContent = 'Fetching reality...';
+      if (/^[a-z-]+\.wikipedia\.org\//i.test(trimmed)) {
+        trimmed = 'https://' + trimmed;
+      }
+
+      let parsed;
       try {
-        const parsed = new URL(rawUrl);
-        let html = await fetchHtml(parsed);
+        parsed = new URL(trimmed);
+      } catch {
+        throw new Error('Invalid URL. Only https://*.wikipedia.org/wiki/... links are allowed.');
+      }
 
-        // Remove meta CSP tags that could block injected styles/scripts
-        html = html.replace(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]*>/gi, '');
+      const wikiMatch = parsed.hostname.match(/^([a-z-]+)\.wikipedia\.org$/i);
+      if (!wikiMatch || !parsed.pathname.startsWith('/wiki/') || parsed.pathname === '/wiki/') {
+        throw new Error('Access denied: Only Wikipedia article URLs (https://en.wikipedia.org/wiki/...) are accepted.');
+      }
 
-        const baseTag = `<base href="${parsed.origin}/">`;
+      const lang = wikiMatch[1].toLowerCase();
+      const title = parsed.pathname.replace(/^\/wiki\//, '');
+      return {
+        lang,
+        title,
+        normalizedUrl: `https://${lang}.wikipedia.org/wiki/${title}`
+      };
+    }
+
+    async function loadBackroomsWiki() {
+      let wiki;
+      try {
+        wiki = parseWikipediaUrl(urlInput.value);
+        urlInput.value = wiki.normalizedUrl;
+      } catch (err) {
+        setStatus(err.message, true);
+        return;
+      }
+
+      setStatus('No-clipping into Wikipedia...');
+      try {
+        const restUrl = `https://${wiki.lang}.wikipedia.org/api/rest_v1/page/html/${wiki.title}`;
+        const res = await fetch(restUrl);
+        if (!res.ok) {
+          throw new Error(res.status === 404 ? 'Wikipedia article not found.' : `Wikipedia error (HTTP ${res.status}).`);
+        }
+
+        let html = await res.text();
+
+        // Strip meta CSP tags and normalize <base> so Wikipedia CSS, images, and ./links resolve properly
+        html = html
+          .replace(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]*>/gi, '')
+          .replace(/<base[^>]*>/gi, '');
+
+        const baseTag = `<base href="https://${wiki.lang}.wikipedia.org/wiki/">`;
         if (/<head[^>]*>/i.test(html)) {
           html = html.replace(/<head[^>]*>/i, match => `${match}\n${baseTag}`);
         } else {
@@ -199,15 +234,22 @@
         }
 
         viewer.srcdoc = html;
-        status.textContent = `Glitching: ${parsed.hostname}`;
+        setStatus(`Glitching: ${decodeURIComponent(wiki.title).replace(/_/g, ' ')}`);
       } catch (err) {
-        status.textContent = `Error: ${err.message}`;
+        setStatus(err.message, true);
       }
     }
 
-    goBtn.addEventListener('click', loadBackroomsSite);
-    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBackroomsSite(); });
-    loadBackroomsSite();
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'WIKI_NAVIGATE' && e.data.url) {
+        urlInput.value = e.data.url;
+        loadBackroomsWiki();
+      }
+    });
+
+    goBtn.addEventListener('click', loadBackroomsWiki);
+    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBackroomsWiki(); });
+    loadBackroomsWiki();
   </script>
 </body>
 </html>

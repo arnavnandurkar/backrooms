@@ -1,0 +1,146 @@
+
+html[data-br-level="level1"] {
+  filter: sepia(0.65) hue-rotate(8deg) contrast(1.15) brightness(0.88) !important;
+  background-color: #c8be7c !important;
+}
+
+html[data-br-level="level1"] body {
+  animation: br-flicker-0 7s infinite !important;
+}
+
+html[data-br-level="level1"] body::after {
+  background:
+    radial-gradient(circle, transparent 45%, rgba(25, 22, 8, 0.72) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.06) 0px, rgba(0, 0, 0, 0.06) 1px, transparent 1px, transparent 3px);
+}
+
+html[data-br-level="level1"] .br-noclip {
+  transition: transform 0.15s steps(2), opacity 0.2s !important;
+  box-shadow: 6px 10px 0px rgba(40, 35, 10, 0.35) !important;
+}
+
+html[data-br-level="level1"] #br-flash-overlay.br-flash-active {
+  background: #fffbe0;
+  animation: br-flash-0 0.34s steps(2) forwards;
+}
+
+html[data-br-level="level2"] {
+  filter: sepia(0.75) hue-rotate(6deg) contrast(1.32) brightness(0.84) !important;
+  background-color: #c2b66b !important;
+}
+
+html[data-br-level="level2"] body {
+  animation: br-flicker-1 4.2s infinite !important;
+}
+
+html[data-br-level="level2"] body::after {
+  background:
+    radial-gradient(circle, transparent 34%, rgba(22, 18, 4, 0.84) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.11) 0px, rgba(0, 0, 0, 0.11) 2px, transparent 2px, transparent 4px);
+}
+
+html[data-br-level="level2"] .br-noclip {
+  transition: transform 0.07s steps(1), opacity 0.1s !important;
+  box-shadow:
+    -3px 0 0 rgba(255, 45, 45, 0.42),
+    3px 0 0 rgba(0, 230, 255, 0.42),
+    8px 12px 0 rgba(35, 30, 8, 0.45) !important;
+}
+
+html[data-br-level="level2"] #br-flash-overlay.br-flash-active {
+  background: #fff7b8;
+  animation: br-flash-1 0.38s steps(1) forwards;
+}
+
+html[data-br-level="level3"] {
+  filter: sepia(0.82) hue-rotate(-6deg) contrast(1.58) brightness(0.78) !important;
+  background-color: #b5a654 !important;
+}
+
+html[data-br-level="level3"] body {
+  animation: br-flicker-2 2.6s infinite !important;
+}
+
+html[data-br-level="level3"] body::after {
+  background:
+    radial-gradient(circle, transparent 22%, rgba(12, 8, 0, 0.92) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0px, rgba(0, 0, 0, 0.18) 2px, transparent 2px, transparent 4px);
+}
+
+html[data-br-level="level3"] .br-noclip {
+  transition: transform 0.04s steps(1), opacity 0.5s ease-out !important;
+  box-shadow:
+    -6px 2px 0 rgba(255, 20, 60, 0.58),
+    6px -2px 0 rgba(0, 245, 255, 0.58),
+    12px 18px 0 rgba(20, 15, 0, 0.6) !important;
+}
+
+html[data-br-level="level3"] #br-flash-overlay.br-flash-active {
+  background: #fff39e;
+  animation: br-flash-2 0.42s steps(1) forwards;
+}
+
+body {
+  overflow-x: hidden !important;
+  padding: 16px !important;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+
+#br-flash-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483646;
+  opacity: 0;
+}
+
+@keyframes br-flicker-0 {
+  0%, 19%, 21%, 63%, 65%, 100% { opacity: 1; }
+  20%, 64% { opacity: 0.82; }
+}
+
+@keyframes br-flicker-1 {
+  0%, 14%, 16%, 48%, 51%, 53%, 82%, 84%, 100% { opacity: 1; }
+  15%, 52% { opacity: 0.62; }
+  49%, 83% { opacity: 0.76; }
+}
+
+@keyframes br-flicker-2 {
+  0%, 9%, 11%, 33%, 36%, 38%, 67%, 70%, 91%, 93%, 100% { opacity: 1; }
+  10%, 37%, 68% { opacity: 0.38; }
+  34%, 92% { opacity: 0.65; }
+}
+
+@keyframes br-flash-0 {
+  0% { opacity: 0; }
+  20% { opacity: 0.86; }
+  55% { opacity: 0.25; }
+  75% { opacity: 0.62; }
+  100% { opacity: 0; }
+}
+
+@keyframes br-flash-1 {
+  0% { opacity: 0; }
+  15% { opacity: 0.96; }
+  35% { opacity: 0.05; }
+  55% { opacity: 0.88; }
+  78% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+
+@keyframes br-flash-2 {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  28% { opacity: 0.08; }
+  46% { opacity: 0.95; }
+  64% { opacity: 0.12; }
+  82% { opacity: 0.85; }
+  100% { opacity: 0; }
+}

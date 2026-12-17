@@ -1,44 +1,35 @@
-
 html[data-br-level="level1"] {
   filter: sepia(0.65) hue-rotate(8deg) contrast(1.15) brightness(0.88) !important;
   background-color: #c8be7c !important;
 }
-
 html[data-br-level="level1"] body {
   animation: br-flicker-0 7s infinite !important;
 }
-
-html[data-br-level="level1"] body::after {
+html[data-br-level="level1"] #br-vignette-overlay {
   background:
     radial-gradient(circle, transparent 45%, rgba(25, 22, 8, 0.72) 100%),
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.06) 0px, rgba(0, 0, 0, 0.06) 1px, transparent 1px, transparent 3px);
 }
-
 html[data-br-level="level1"] .br-noclip {
   transition: transform 0.15s steps(2), opacity 0.2s !important;
   box-shadow: 6px 10px 0px rgba(40, 35, 10, 0.35) !important;
 }
-
 html[data-br-level="level1"] #br-flash-overlay.br-flash-active {
   background: #fffbe0;
   animation: br-flash-0 0.34s steps(2) forwards;
 }
-
 html[data-br-level="level2"] {
   filter: sepia(0.75) hue-rotate(6deg) contrast(1.32) brightness(0.84) !important;
   background-color: #c2b66b !important;
 }
-
 html[data-br-level="level2"] body {
   animation: br-flicker-1 4.2s infinite !important;
 }
-
-html[data-br-level="level2"] body::after {
+html[data-br-level="level2"] #br-vignette-overlay {
   background:
     radial-gradient(circle, transparent 34%, rgba(22, 18, 4, 0.84) 100%),
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.11) 0px, rgba(0, 0, 0, 0.11) 2px, transparent 2px, transparent 4px);
 }
-
 html[data-br-level="level2"] .br-noclip {
   transition: transform 0.07s steps(1), opacity 0.1s !important;
   box-shadow:
@@ -46,27 +37,22 @@ html[data-br-level="level2"] .br-noclip {
     3px 0 0 rgba(0, 230, 255, 0.42),
     8px 12px 0 rgba(35, 30, 8, 0.45) !important;
 }
-
 html[data-br-level="level2"] #br-flash-overlay.br-flash-active {
   background: #fff7b8;
   animation: br-flash-1 0.38s steps(1) forwards;
 }
-
 html[data-br-level="level3"] {
   filter: sepia(0.82) hue-rotate(-6deg) contrast(1.58) brightness(0.78) !important;
   background-color: #b5a654 !important;
 }
-
 html[data-br-level="level3"] body {
   animation: br-flicker-2 2.6s infinite !important;
 }
-
-html[data-br-level="level3"] body::after {
+html[data-br-level="level3"] #br-vignette-overlay {
   background:
     radial-gradient(circle, transparent 22%, rgba(12, 8, 0, 0.92) 100%),
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0px, rgba(0, 0, 0, 0.18) 2px, transparent 2px, transparent 4px);
 }
-
 html[data-br-level="level3"] .br-noclip {
   transition: transform 0.04s steps(1), opacity 0.5s ease-out !important;
   box-shadow:
@@ -74,25 +60,60 @@ html[data-br-level="level3"] .br-noclip {
     6px -2px 0 rgba(0, 245, 255, 0.58),
     12px 18px 0 rgba(20, 15, 0, 0.6) !important;
 }
-
 html[data-br-level="level3"] #br-flash-overlay.br-flash-active {
   background: #fff39e;
   animation: br-flash-2 0.42s steps(1) forwards;
 }
-
 body {
   overflow-x: hidden !important;
   padding: 16px !important;
 }
-
-body::after {
-  content: "";
+#br-vignette-overlay {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 2147483647;
+  z-index: 2147483645;
 }
-
+.br-img-wrap {
+  position: relative !important;
+  display: inline-block !important;
+  isolation: isolate !important;
+  max-width: 100% !important;
+  vertical-align: middle;
+  line-height: 0;
+}
+.br-img-wrap > img:not(.br-img-ghost) {
+  position: relative;
+  z-index: 1;
+}
+img.br-img-ghost {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  animation: br-zfight 3.2s steps(2) infinite;
+}
+@keyframes br-zfight {
+  0%, 42%, 100% {
+    clip-path: inset(0 0 0 0);
+  }
+  44% {
+    clip-path: inset(12% 0 28% 0);
+  }
+  48% {
+    clip-path: inset(48% 0 8% 0);
+  }
+  52% {
+    clip-path: inset(0 0 0 0);
+  }
+}
 #br-flash-overlay {
   position: fixed;
   inset: 0;
@@ -100,24 +121,50 @@ body::after {
   z-index: 2147483646;
   opacity: 0;
 }
-
+#br-roar-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+  background: radial-gradient(
+    circle,
+    rgba(10, 4, 0, 0.12) 18%,
+    rgba(18, 4, 2, 0.78) 62%,
+    rgba(0, 0, 0, 0.97) 100%
+  );
+}
+#br-roar-overlay.br-roar-active {
+  animation: br-roar-pulse 0.38s ease-in-out infinite alternate;
+}
+html.br-roar-active {
+  filter: sepia(0.88) hue-rotate(-10deg) contrast(1.65) brightness(0.68) !important;
+}
+@keyframes br-roar-pulse {
+  0% {
+    opacity: 0.62;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(0.97);
+  }
+}
 @keyframes br-flicker-0 {
   0%, 19%, 21%, 63%, 65%, 100% { opacity: 1; }
   20%, 64% { opacity: 0.82; }
 }
-
 @keyframes br-flicker-1 {
   0%, 14%, 16%, 48%, 51%, 53%, 82%, 84%, 100% { opacity: 1; }
   15%, 52% { opacity: 0.62; }
   49%, 83% { opacity: 0.76; }
 }
-
 @keyframes br-flicker-2 {
   0%, 9%, 11%, 33%, 36%, 38%, 67%, 70%, 91%, 93%, 100% { opacity: 1; }
   10%, 37%, 68% { opacity: 0.38; }
   34%, 92% { opacity: 0.65; }
 }
-
 @keyframes br-flash-0 {
   0% { opacity: 0; }
   20% { opacity: 0.86; }
@@ -125,7 +172,6 @@ body::after {
   75% { opacity: 0.62; }
   100% { opacity: 0; }
 }
-
 @keyframes br-flash-1 {
   0% { opacity: 0; }
   15% { opacity: 0.96; }
@@ -134,7 +180,6 @@ body::after {
   78% { opacity: 0.35; }
   100% { opacity: 0; }
 }
-
 @keyframes br-flash-2 {
   0% { opacity: 0; }
   10% { opacity: 1; }

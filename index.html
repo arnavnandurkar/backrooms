@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Backrooms Wikipedia // Level Switcher</title>
+  <title>Backrooms Wikipedia</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
-    <strong id="levelBadge">LEVEL 1</strong>
+    <strong id="levelBadge">Level 1</strong>
     <select id="levelSelect" aria-label="Backrooms Level">
-      <option value="level1" selected>Level 1</option>
-      <option value="level2">Level 2</option>
-      <option value="level3">Level 3</option>
+      <option value="level0" selected>Level 1</option>
+      <option value="level1">Level 2</option>
+      <option value="level2">Level 3</option>
     </select>
     <input
       id="urlInput"
@@ -23,7 +23,7 @@
       title="Only Wikipedia article URLs (https://en.wikipedia.org/wiki/...) are allowed"
       required
     />
-    <button id="goBtn" type="button">NO-CLIP</button>
+    <button id="goBtn" type="button">No-clip</button>
     <button id="randomBtn" class="secondary-btn" type="button" title="No-clip into a random Wikipedia article">RANDOM</button>
     <span id="status">Wikipedia URLs only</span>
   </header>

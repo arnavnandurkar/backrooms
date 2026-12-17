@@ -3,9 +3,15 @@
   margin: 0;
   padding: 0;
 }
-
+@font-face {
+  font-family: 'Helvetica';
+  src: url('helvetica.ttf') format('ttf');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 body {
-  font-family: monospace;
+  font-family: 'Helvetica', monospace;
   background: #1a180d;
   color: #e6dc9c;
   height: 100vh;
@@ -29,7 +35,7 @@ input {
   background: #121008;
   border: 1px solid #786c32;
   color: #f5ecc4;
-  font-family: inherit;
+  font-family: 'Helvetica', monospace;
   font-size: 14px;
 }
 
@@ -53,7 +59,7 @@ button {
   color: #141207;
   border: 1px solid #b5a654;
   font-weight: bold;
-  font-family: inherit;
+  font-family: 'Helvetica', monospace;
   cursor: pointer;
 }
 

@@ -6,9 +6,9 @@ const AMBIENT_TRACKS = [
 const CREATURE_TRACK = 'roar.mp3';
 
 const LEVEL_LABELS = {
-  level1: 'LEVEL 1',
-  level2: 'LEVEL 2',
-  level3: 'LEVEL 3'
+  level1: 'Level 1',
+  level2: 'Level 2',
+  level3: 'Level 3'
 };
 
 const levelBadge = document.getElementById('levelBadge');
@@ -18,12 +18,14 @@ const goBtn = document.getElementById('goBtn');
 const randomBtn = document.getElementById('randomBtn');
 const status = document.getElementById('status');
 const viewer = document.getElementById('viewer');
+
 const BackroomsAudio = (() => {
   const ROAR_PROFILES = {
-    level1: { minMs: 18000, maxMs: 35000, volume: 0.45 },
-    level2: { minMs: 11000, maxMs: 24000, volume: 0.65 },
-    level3: { minMs: 6500,  maxMs: 16000, volume: 0.85 }
+    level1: { minMs: 35000, maxMs: 70000, chance: 0.30, volume: 0.45 },
+    level2: { minMs: 25000, maxMs: 50000, chance: 0.45, volume: 0.65 },
+    level3: { minMs: 16000, maxMs: 34000, chance: 0.60, volume: 0.85 }
   };
+
   const ambientPlayers = AMBIENT_TRACKS.map(track => {
     const audio = new Audio(track.src);
     audio.loop = true;
@@ -31,12 +33,26 @@ const BackroomsAudio = (() => {
     audio.volume = 0;
     return { audio, targetVolume: track.volume, fadeTimer: null };
   });
+
   const roarAudio = new Audio(CREATURE_TRACK);
   roarAudio.preload = 'auto';
 
   let activeLevel = 'level1';
   let isUnlocked = false;
   let roarTimer = null;
+
+  function notifyViewerRoar(isStarting) {
+    if (!viewer.contentWindow) return;
+    if (isStarting) {
+      viewer.contentWindow.postMessage({ type: 'BR_ROAR_START', level: activeLevel }, '*');
+    } else {
+      viewer.contentWindow.postMessage({ type: 'BR_ROAR_END' }, '*');
+    }
+  }
+
+  roarAudio.addEventListener('ended', () => notifyViewerRoar(false));
+  roarAudio.addEventListener('pause', () => notifyViewerRoar(false));
+  roarAudio.addEventListener('error', () => notifyViewerRoar(false));
 
   function fadeInTrack(playerObj) {
     if (playerObj.fadeTimer) clearInterval(playerObj.fadeTimer);
@@ -64,11 +80,15 @@ const BackroomsAudio = (() => {
       if (!isUnlocked) return;
 
       const currentProfile = ROAR_PROFILES[activeLevel] || ROAR_PROFILES.level1;
-      if (roarAudio.paused) {
+      if (roarAudio.paused && Math.random() < currentProfile.chance) {
         roarAudio.currentTime = 0;
         roarAudio.volume = currentProfile.volume;
         roarAudio.playbackRate = 0.92 + Math.random() * 0.16;
-        roarAudio.play().catch(() => {});
+        roarAudio.play()
+          .then(() => {
+            notifyViewerRoar(true);
+          })
+          .catch(() => {});
       }
 
       scheduleNextRoar();
@@ -111,7 +131,13 @@ const BackroomsAudio = (() => {
     }
   }
 
-  return { unlock, setLevel };
+  function syncActiveRoarToFrame() {
+    if (!roarAudio.paused) {
+      notifyViewerRoar(true);
+    }
+  }
+
+  return { unlock, setLevel, syncActiveRoarToFrame };
 })();
 
 function setStatus(text, isError = false) {
@@ -136,19 +162,22 @@ function buildBackroomsPayload(initialLevel) {
           spreadX: 40, spreadY: 35, rot: 8, skew: 6,
           clipChance: 0.15, fadeChance: 0, affectedRatio: 0.70,
           jitterCount: 6, intervalMs: 1400, burstMult: 1.7,
-          refreshMinMs: 5500, refreshMaxMs: 8500, refreshMult: 1.35
+          refreshMinMs: 5500, refreshMaxMs: 8500, refreshMult: 1.35,
+          shakeX: 7, shakeY: 6, shakeRot: 0.45
         },
         level2: {
           spreadX: 78, spreadY: 64, rot: 16, skew: 13,
           clipChance: 0.34, fadeChance: 0, affectedRatio: 0.92,
           jitterCount: 14, intervalMs: 750, burstMult: 2.2,
-          refreshMinMs: 3200, refreshMaxMs: 5400, refreshMult: 1.85
+          refreshMinMs: 3200, refreshMaxMs: 5400, refreshMult: 1.85,
+          shakeX: 14, shakeY: 12, shakeRot: 0.9
         },
         level3: {
           spreadX: 118, spreadY: 96, rot: 26, skew: 22,
           clipChance: 0.48, fadeChance: 0.34, affectedRatio: 0.97,
           jitterCount: 24, intervalMs: 420, burstMult: 2.5,
-          refreshMinMs: 2200, refreshMaxMs: 3900, refreshMult: 2.1
+          refreshMinMs: 2200, refreshMaxMs: 3900, refreshMult: 2.1,
+          shakeX: 22, shakeY: 18, shakeRot: 1.4
         }
       };
 
@@ -156,7 +185,10 @@ function buildBackroomsPayload(initialLevel) {
       let targets = [];
       let jitterTimer = null;
       let refreshTimer = null;
+      let roarShakeRaf = null;
+      let roarSafetyTimer = null;
       let flashEl = null;
+      let roarEl = null;
 
       function distort(el, cfg, mult = 1) {
         const x = (Math.random() - 0.5) * cfg.spreadX * mult;
@@ -195,6 +227,35 @@ function buildBackroomsPayload(initialLevel) {
             el.style.opacity = '';
           }
         });
+      }
+
+      function startRoarEffect() {
+        const cfg = LEVEL_CONFIGS[currentLevel] || LEVEL_CONFIGS.level1;
+        document.documentElement.classList.add('br-roar-active');
+        if (roarEl) roarEl.classList.add('br-roar-active');
+
+        shuffleAllPositions(cfg, cfg.refreshMult * 1.15);
+
+        if (roarShakeRaf) cancelAnimationFrame(roarShakeRaf);
+        function shakeLoop() {
+          const activeCfg = LEVEL_CONFIGS[currentLevel] || LEVEL_CONFIGS.level1;
+        }
+        if (roarSafetyTimer) clearTimeout(roarSafetyTimer);
+        roarSafetyTimer = setTimeout(stopRoarEffect, 12000);
+      }
+
+      function stopRoarEffect() {
+        if (roarShakeRaf) {
+          cancelAnimationFrame(roarShakeRaf);
+          roarShakeRaf = null;
+        }
+        if (roarSafetyTimer) {
+          clearTimeout(roarSafetyTimer);
+          roarSafetyTimer = null;
+        }
+        document.body.style.transform = '';
+        document.documentElement.classList.remove('br-roar-active');
+        if (roarEl) roarEl.classList.remove('br-roar-active');
       }
 
       function scheduleNextRefresh() {
@@ -244,7 +305,14 @@ function buildBackroomsPayload(initialLevel) {
         if (!flashEl) {
           flashEl = document.createElement('div');
           flashEl.id = 'br-flash-overlay';
-          document.body.appendChild(flashEl);
+          document.documentElement.appendChild(flashEl);
+        }
+
+        roarEl = document.getElementById('br-roar-overlay');
+        if (!roarEl) {
+          roarEl = document.createElement('div');
+          roarEl.id = 'br-roar-overlay';
+          document.documentElement.appendChild(roarEl);
         }
 
         targets = Array.from(
@@ -273,8 +341,13 @@ function buildBackroomsPayload(initialLevel) {
       }
 
       window.addEventListener('message', (e) => {
-        if (e.data && e.data.type === 'SET_LEVEL') {
+        if (!e.data) return;
+        if (e.data.type === 'SET_LEVEL') {
           applyLevel(e.data.level);
+        } else if (e.data.type === 'BR_ROAR_START') {
+          startRoarEffect();
+        } else if (e.data.type === 'BR_ROAR_END') {
+          stopRoarEffect();
         }
       });
 
@@ -374,7 +447,7 @@ async function loadBackroomsWiki() {
 async function loadRandomWiki() {
   const lang = getActiveLanguage();
   setLoading(true);
-  setStatus('Loading random article.');
+  setStatus('Searching random corridor...');
 
   try {
     const randomEndpoint = `https://${lang}.wikipedia.org/api/rest_v1/page/random/summary`;
@@ -405,9 +478,13 @@ BackroomsAudio.unlock();
   window.addEventListener(evt, () => BackroomsAudio.unlock(), { passive: true });
 });
 
+viewer.addEventListener('load', () => {
+  BackroomsAudio.syncActiveRoarToFrame();
+});
+
 levelSelect.addEventListener('change', () => {
   const selected = levelSelect.value;
-  levelBadge.textContent = LEVEL_LABELS[selected] || 'LEVEL 1';
+  levelBadge.textContent = LEVEL_LABELS[selected] || 'Level 1';
   BackroomsAudio.setLevel(selected);
   if (viewer.contentWindow) {
     viewer.contentWindow.postMessage({ type: 'SET_LEVEL', level: selected }, '*');
